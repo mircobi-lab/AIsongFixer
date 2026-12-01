@@ -1,5 +1,6 @@
 #include "PluginEditor.h"
 
+#include "MBStudioAccess.h"
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 
@@ -13,7 +14,7 @@ Knob::Knob (juce::AudioProcessorValueTreeState& s, const char* id, const juce::S
     slider.setTooltip (tip);
     slider.setDoubleClickReturnValue (true, param != nullptr ? param->convertFrom0to1 (param->getDefaultValue()) : 0.0);
     addAndMakeVisible (slider);
-    att = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (s, id, slider);
+    att = mbstudio::ui::attach<juce::AudioProcessorValueTreeState::SliderAttachment> (s, id, slider);
     slider.setDoubleClickReturnValue (true, param->convertFrom0to1 (param->getDefaultValue()));
     slider.onValueChange = [this] { repaint(); };
 }
@@ -87,7 +88,7 @@ FixerEditor::FixerEditor (FixerProcessor& p, bool enabled)
         b.getProperties().set ("ledColour", led);
         b.setTooltip (tip);
         addAndMakeVisible (b);
-        a = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, id, b);
+        a = mbstudio::ui::attach<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, id, b);
     };
     setupToggle (abBtn, "bypass", "ff3d8bff", "A/B - acceso: senti l'originale (A). Spento: senti il pulito (B)", abAtt);
     setupToggle (fairBtn, "fair", "ff3ee05c", "Confronto onesto: l'originale viene portato alla stessa loudness del pulito", fairAtt);
@@ -127,6 +128,10 @@ FixerEditor::FixerEditor (FixerProcessor& p, bool enabled)
         setSize (1100, 660);
     }
     startTimerHz (20);
+
+    // regole Apple: VoiceOver e Tab su tutti i controlli, menu standard nell'app Standalone del Mac
+    mbstudio::ui::makeAccessible (*this);
+    mbstudio::ui::installStandaloneMenu ("https://github.com/mircobi-lab/AIsongFixer#readme");
 }
 
 FixerEditor::~FixerEditor()
