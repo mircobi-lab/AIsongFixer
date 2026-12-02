@@ -1,3 +1,6 @@
 build/
 .DS_Store
 *.zip
+
+# grafo di graphify, si rigenera con: graphify update .
+graphify-out/
