@@ -94,6 +94,7 @@ Ogni build su Linux esegue i test offline (`tests/OfflineTest.cpp`) e pluginval 
 - il limiter tiene il picco a -1,00 dBFS con +9 dB in ingresso;
 - con A/B e FAIR l'originale esce entro 0,2 LU dalla loudness del pulito;
 - nessun NaN con blocchi di 1, 17, 64, 333 e 1000 campioni;
+- FLAC e OGG: scritti e ricaricati dal lettore con la durata giusta (2 s), MP3 rifiutato con messaggio
 - export WAV: il file esportato coincide con il sorgente elaborato dalla stessa catena (errore sotto -100 dB), stessa durata e canali;
 - CPU: circa il 2% di un core.
 

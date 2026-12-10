@@ -252,6 +252,31 @@ int main (int argc, char** argv)
         juce::String err2;
         check (! player.load (mp3, err2) && err2.contains ("WAV"), "MP3 rifiutato con messaggio chiaro");
 
+        // FLAC e OGG: stessi 2 s, scritti con i codificatori di JUCE e ricaricati dal lettore
+        auto writeCompressed = [&] (const juce::File& f, juce::AudioFormat& fmt, int bits, int quality) -> bool
+        {
+            f.deleteFile();
+            std::unique_ptr<juce::AudioFormatWriter> w (fmt.createWriterFor (new juce::FileOutputStream (f), sr,
+                                                                              (unsigned int) in.getNumChannels(), bits, {}, quality));
+            return w != nullptr && w->writeFromAudioSampleBuffer (in, 0, in.getNumSamples());
+        };
+        juce::FlacAudioFormat flac;
+        juce::OggVorbisAudioFormat ogg;
+        const auto flacFile = dir.getChildFile ("asf_test.flac");
+        const auto oggFile = dir.getChildFile ("asf_test.ogg");
+        check (writeCompressed (flacFile, flac, 24, 5), "scrittura FLAC di prova");
+        check (writeCompressed (oggFile, ogg, 0, 5), "scrittura OGG di prova");
+        for (auto* f : { &flacFile, &oggFile })
+        {
+            asf::FilePlayer fp2;
+            juce::String errF;
+            const bool ok = fp2.load (*f, errF);
+            check (ok && std::abs (fp2.getLength() - 2.0) < 0.05,
+                   f->getFileName() + " caricato (durata " + juce::String (fp2.getLength(), 3) + " s)");
+        }
+        flacFile.deleteFile();
+        oggFile.deleteFile();
+
         FixerProcessor fp; fp.setCurrentProgram (6);
         setParam (fp, "limit", 0.0f); setParam (fp, "lowcut", 10.0f);
         juce::MemoryBlock st; fp.getStateInformation (st);
