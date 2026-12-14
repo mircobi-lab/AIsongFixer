@@ -71,6 +71,7 @@ private:
     int scanTicks = 0;
     Page page = Page::mix;
     std::array<int, 128> ledSent {};            // ultimo colore mandato per ogni CC (0..127)
+    double introStart = 0.0;                    // inizio dell'animazione sul display (secondi)
     int lastProgram = -1;
     bool lastPlaying = false;
     bool lastLoop = false;

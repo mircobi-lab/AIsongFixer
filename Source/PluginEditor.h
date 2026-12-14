@@ -3,6 +3,7 @@
 #include "SpectrumView.h"
 #include "MBStudioLookAndFeel.h"
 #include "Push2Hook.h"
+#include "StartupIntro.h"
 
 // manopola con nome stampato sotto e valore in grigio
 class Knob : public juce::Component
@@ -62,6 +63,7 @@ private:
     mbstudio::ui::HardwareLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 600 };
     std::unique_ptr<Push2Hook> push2;   // nullo nei plugin, presente solo nello Standalone
+    std::unique_ptr<asf::intro::StartupSplash> splash;   // animazione d'avvio, solo nello Standalone
 
     SpectrumView spectrum;
     juce::ComboBox presets;

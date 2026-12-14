@@ -1,6 +1,7 @@
 // MBStudio91 AI Song Fixer · il Push 2 come pannello completo (vedi Push2Surface.h)
 #include "Push2Surface.h"
 #include "push2/Push2Protocol.h"
+#include "StartupIntro.h"
 
 namespace
 {
@@ -58,6 +59,7 @@ Push2Surface::~Push2Surface()
 
 void Push2Surface::start()
 {
+    introStart = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     startTimer (40); // 25 volte al secondo
     tryOpen();
 }
@@ -115,6 +117,7 @@ void Push2Surface::attach()
 
     lastProgram = -1;
     ledSent.fill (-1);
+    introStart = juce::Time::getMillisecondCounterHiRes() / 1000.0;
     updateLeds (true);
 }
 
@@ -363,6 +366,14 @@ juce::Image Push2Surface::render()
     juce::Graphics g (img);
     g.fillAll (juce::Colours::black);
 
+    // animazione d'avvio sul display, poi il pannello
+    const double introElapsed = juce::Time::getMillisecondCounterHiRes() / 1000.0 - introStart;
+    if (introElapsed < asf::intro::duration)
+    {
+        asf::intro::paint (g, juce::Rectangle<float> (0.0f, 0.0f, (float) w, (float) h), introElapsed);
+        return img;
+    }
+
     const juce::Font label (juce::FontOptions (13.0f));
     const juce::Font value (juce::FontOptions (26.0f));
 
@@ -431,7 +442,8 @@ void Push2Surface::timerCallback()
 {
     // Verifica grafica senza Push: ASF_PUSH2_SNAPSHOT=percorso.png salva il display una volta
     static bool snapshotDone = false;
-    if (! snapshotDone)
+    const double snapshotAt = juce::SystemStats::getEnvironmentVariable ("ASF_PUSH2_SNAPSHOT_AT", {}).getDoubleValue();
+    if (! snapshotDone && juce::Time::getMillisecondCounterHiRes() / 1000.0 - introStart >= snapshotAt)
     {
         const auto path = juce::SystemStats::getEnvironmentVariable ("ASF_PUSH2_SNAPSHOT", {});
         if (path.isNotEmpty())

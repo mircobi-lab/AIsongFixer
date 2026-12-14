@@ -129,3 +129,7 @@ Nell'app Standalone il Push 2 collegato in modalità User diventa il pannello de
 Il Push si attiva da solo quando viene collegato e torna in modalità Live all'uscita. Il supporto richiede libusb (`brew install libusb pkg-config` su Mac, `libusb-1.0-0-dev` su Linux). Senza libusb, come su Windows, la build resta uguale e il Push 2 viene escluso. VST3 e AU non dipendono da libusb.
 
 Per controllare il display senza Push, lo Standalone può salvare un'immagine del frame: `ASF_PUSH2_SNAPSHOT=/percorso/display.png`, con `ASF_PUSH2_LOAD=/percorso/brano.wav` per caricare un brano prima dello scatto.
+
+## Animazione d'avvio (tutte le versioni Standalone)
+
+Ogni versione Standalone (Mac, Windows, Linux) mostra per 3 secondi l'animazione d'avvio nella finestra: logo MBSTUDIO91, triangoli e nome del prodotto. Con il Push 2 collegato, la stessa animazione compare sul display. Il plugin VST3 e AU non la mostra.

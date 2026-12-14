@@ -135,6 +135,14 @@ FixerEditor::FixerEditor (FixerProcessor& p, bool enabled)
     if (playerEnabled && push2Factory)
         push2 = push2Factory (p);
 
+    // animazione d'avvio nella finestra, sopra tutto il resto (solo Standalone)
+    if (playerEnabled)
+    {
+        splash = std::make_unique<asf::intro::StartupSplash>();
+        addAndMakeVisible (*splash);
+        splash->setBounds (getLocalBounds());   // resized() e' gia' passato
+    }
+
     // regole Apple: VoiceOver e Tab su tutti i controlli, menu standard nell'app Standalone del Mac
     mbstudio::ui::makeAccessible (*this);
     mbstudio::ui::installStandaloneMenu ("https://github.com/mircobi-lab/AIsongFixer#readme");
@@ -391,6 +399,7 @@ void FixerEditor::paint (juce::Graphics& g)
 
 void FixerEditor::resized()
 {
+    if (splash != nullptr) splash->setBounds (getLocalBounds());
     auto r = getLocalBounds().reduced (18, 0);
     headerArea = r.removeFromTop (58).withTrimmedTop (12).withTrimmedBottom (10);
     {
