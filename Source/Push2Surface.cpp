@@ -19,9 +19,22 @@ juce::MidiMessage sysexOf (const push2::Bytes& bytes)
     return juce::MidiMessage::createSysExMessage (bytes.data() + 1, (int) bytes.size() - 2);
 }
 
+// Stesse regole di Sample Forge (ControllerLeds::detect): porta Push 2 in modalita' User
 bool isPushPort (const juce::String& name)
 {
-    return name.contains ("Push") && (name.containsIgnoreCase ("User") || name.contains ("Port 2"));
+    const auto s = name.toLowerCase();
+    const bool port2 = s.contains ("midiout2") || s.contains ("midiin2") || s.contains ("port 2");
+    const bool isPush2 = s.contains ("push 2") || s.contains ("push2") || s.contains ("push 3") || s.contains ("push3");
+    return isPush2 && (s.contains ("user") || port2);
+}
+
+// Registro su file, come Sample Forge: serve a capire perche' un Push non si collega
+void logPush (const juce::String& line)
+{
+    auto f = juce::FileLogger::getSystemLogFileFolder().getChildFile ("MBStudio91").getChildFile ("AIsongFixer-Push2.log");
+    f.getParentDirectory().createDirectory();
+    if (f.getSize() > 200000) f.deleteFile();
+    f.appendText (juce::Time::getCurrentTime().formatted ("%Y-%m-%d %H:%M:%S  ") + line + "\n", false, false, "\n");
 }
 
 bool isDbParam (const juce::String& id)
@@ -88,6 +101,14 @@ void Push2Surface::stop()
 //==============================================================================
 void Push2Surface::tryOpen()
 {
+    // registra le porte viste solo quando la lista cambia (la scansione gira ogni 2 secondi)
+    static juce::String lastListing;
+    juce::StringArray ins, outs;
+    for (auto& d : juce::MidiInput::getAvailableDevices()) ins.add (d.name);
+    for (auto& d : juce::MidiOutput::getAvailableDevices()) outs.add (d.name);
+    const auto listing = "IN: " + ins.joinIntoString (" | ") + "  OUT: " + outs.joinIntoString (" | ");
+    if (listing != lastListing) { lastListing = listing; logPush ("porte MIDI viste: " + listing); }
+
     std::unique_ptr<juce::MidiInput> in;
     std::unique_ptr<juce::MidiOutput> out;
     juce::String name;
@@ -98,12 +119,18 @@ void Push2Surface::tryOpen()
     for (auto& d : juce::MidiOutput::getAvailableDevices())
         if (isPushPort (d.name)) { out = juce::MidiOutput::openDevice (d.identifier); break; }
 
-    if (in == nullptr || out == nullptr) return;
+    if (in == nullptr || out == nullptr)
+    {
+        if (in != nullptr || out != nullptr)
+            logPush ("Push trovato ma una porta non si apre: IN " + juce::String (in != nullptr ? "ok" : "no") + ", OUT " + juce::String (out != nullptr ? "ok" : "no"));
+        return;
+    }
 
     input = std::move (in);
     output = std::move (out);
     input->start();
     connectedName = name;
+    logPush ("Push collegato sulla porta: " + name);
     attach();
 }
 
@@ -473,5 +500,15 @@ void Push2Surface::timerCallback()
     }
 
     updateLeds (false);
-    if (display != nullptr) display->setImage (render());
+    if (display != nullptr)
+    {
+        static juce::String lastDisplayError;
+        const auto error = display->getLastError();
+        if (error != lastDisplayError)
+        {
+            lastDisplayError = error;
+            logPush ("display: " + (error.isEmpty() ? juce::String ("ok") : error));
+        }
+        display->setImage (render());
+    }
 }
