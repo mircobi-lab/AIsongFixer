@@ -2,6 +2,7 @@
 #include "PluginProcessor.h"
 #include "SpectrumView.h"
 #include "MBStudioLookAndFeel.h"
+#include "Push2Hook.h"
 
 // manopola con nome stampato sotto e valore in grigio
 class Knob : public juce::Component
@@ -60,6 +61,7 @@ private:
     bool playerEnabled;
     mbstudio::ui::HardwareLookAndFeel lnf;
     juce::TooltipWindow tooltips { this, 600 };
+    std::unique_ptr<Push2Hook> push2;   // nullo nei plugin, presente solo nello Standalone
 
     SpectrumView spectrum;
     juce::ComboBox presets;

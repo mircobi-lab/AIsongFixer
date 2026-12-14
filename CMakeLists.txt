@@ -63,7 +63,31 @@ target_sources(MBStudio91AISongFixer PRIVATE
     Source/FilePlayer.cpp
     Source/Dsp/SpectralCleaner.cpp)
 
+# Push 2 (solo Standalone): display via libusb. Dove libusb non c'e' (es. Windows) il Push 2 viene escluso.
+option(ASF_PUSH2 "Supporto Push 2 in modalita' User (richiede libusb)" ON)
+set(ASF_HAS_PUSH2 0)
+if(ASF_PUSH2)
+    find_package(PkgConfig QUIET)
+    if(PkgConfig_FOUND)
+        pkg_check_modules(ASF_LIBUSB QUIET libusb-1.0)
+    endif()
+    if(ASF_LIBUSB_FOUND)
+        set(ASF_HAS_PUSH2 1)
+        # Solo il Standalone: VST3 e AU non devono dipendere da libusb
+        target_sources(MBStudio91AISongFixer_Standalone PRIVATE
+            Source/Push2Standalone.cpp
+            Source/Push2Surface.cpp
+            Source/push2/Push2Display.cpp
+            Source/push2/Push2Protocol.cpp)
+        target_include_directories(MBStudio91AISongFixer_Standalone PRIVATE ${ASF_LIBUSB_INCLUDE_DIRS})
+        target_link_libraries(MBStudio91AISongFixer_Standalone PRIVATE ${ASF_LIBUSB_LINK_LIBRARIES})
+    else()
+        message(STATUS "libusb non trovata: build senza Push 2")
+    endif()
+endif()
+
 target_compile_definitions(MBStudio91AISongFixer PUBLIC
+    ASF_HAS_PUSH2=${ASF_HAS_PUSH2}
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_JACK=0

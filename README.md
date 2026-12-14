@@ -116,3 +116,16 @@ JUCE 8.0.4 viene scaricato da CMake (oppure `-DJUCE_DIR=/percorso/JUCE`).
 - Loudness secondo ITU-R BS.1770 (filtro K).
 - Grafica: kit MBStudioUI. Font Bebas Neue e Antonio con licenza SIL OFL 1.1 (file in `MBStudioUI/fonts/`).
 - JUCE: licenza AGPLv3 o commerciale, vedi [juce.com](https://juce.com).
+
+## Push 2 (solo Standalone)
+
+Nell'app Standalone il Push 2 collegato in modalità User diventa il pannello del plugin:
+
+- **Display 960x160**: forma d'onda con testina di riproduzione, nome della pagina, stato e tempo, e le 8 manopole con il valore.
+- **Pagine** (tasti sopra il display, CC 102–105): MIX (mud, harsh, sens, fizz, deess, vocal, air, warmth), PULIZIA (fizz freq, low cut, bass mono, input, mix, ceiling), LIMITER (ceiling, output, mix, limiter), FILE (posizione del brano).
+- **Tasti**: A/B originale (106), fair compare (107), delta (108), limiter (109), play (85), stop (29), loop (56).
+- **Pad 36–43**: preset di fabbrica. **Manopola master**: output.
+
+Il Push si attiva da solo quando viene collegato e torna in modalità Live all'uscita. Il supporto richiede libusb (`brew install libusb pkg-config` su Mac, `libusb-1.0-0-dev` su Linux). Senza libusb, come su Windows, la build resta uguale e il Push 2 viene escluso. VST3 e AU non dipendono da libusb.
+
+Per controllare il display senza Push, lo Standalone può salvare un'immagine del frame: `ASF_PUSH2_SNAPSHOT=/percorso/display.png`, con `ASF_PUSH2_LOAD=/percorso/brano.wav` per caricare un brano prima dello scatto.

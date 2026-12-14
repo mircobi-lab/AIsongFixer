@@ -1,6 +1,8 @@
 #include "PluginEditor.h"
 
 #include "MBStudioAccess.h"
+
+Push2Factory push2Factory;
 namespace ui = mbstudio::ui;
 namespace C = mbstudio::ui::colours;
 
@@ -129,6 +131,10 @@ FixerEditor::FixerEditor (FixerProcessor& p, bool enabled)
     }
     startTimerHz (20);
 
+    // Push 2 in modalita' User: solo nello Standalone, dove c'e' una porta MIDI del computer
+    if (playerEnabled && push2Factory)
+        push2 = push2Factory (p);
+
     // regole Apple: VoiceOver e Tab su tutti i controlli, menu standard nell'app Standalone del Mac
     mbstudio::ui::makeAccessible (*this);
     mbstudio::ui::installStandaloneMenu ("https://github.com/mircobi-lab/AIsongFixer#readme");
@@ -136,6 +142,7 @@ FixerEditor::FixerEditor (FixerProcessor& p, bool enabled)
 
 FixerEditor::~FixerEditor()
 {
+    push2.reset();   // prima dei componenti: il Push torna in modalita' Live
     chooser.reset();
     setLookAndFeel (nullptr);
 }
