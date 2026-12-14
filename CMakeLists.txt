@@ -81,7 +81,13 @@ if(ASF_PUSH2)
             Source/push2/Push2Display.cpp
             Source/push2/Push2Protocol.cpp)
         target_include_directories(MBStudio91AISongFixer_Standalone PRIVATE ${ASF_LIBUSB_INCLUDE_DIRS})
+        target_link_directories(MBStudio91AISongFixer_Standalone PRIVATE ${ASF_LIBUSB_LIBRARY_DIRS})
         target_link_libraries(MBStudio91AISongFixer_Standalone PRIVATE ${ASF_LIBUSB_LINK_LIBRARIES})
+        if(APPLE)
+            # libusb statica su Mac richiede questi framework
+            target_link_libraries(MBStudio91AISongFixer_Standalone PRIVATE
+                "-framework IOKit" "-framework CoreFoundation" "-framework Security")
+        endif()
     else()
         message(STATUS "libusb non trovata: build senza Push 2")
     endif()

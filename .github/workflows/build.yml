@@ -16,9 +16,13 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Dipendenze (libusb per il Push 2)
-        run: brew install libusb pkg-config
+      - name: Dipendenze (libusb universale per il Push 2)
+        run: |
+          brew install pkg-config
+          scripts/build_libusb_mac.sh "$GITHUB_WORKSPACE/deps/libusb"
       - name: Configure
+        env:
+          PKG_CONFIG_PATH: ${{ github.workspace }}/deps/libusb/lib/pkgconfig
         run: cmake -B build -G Xcode -DFIXER_TESTS=OFF -DCMAKE_OSX_ARCHITECTURES="x86_64;arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0
       - name: Build
         run: cmake --build build --config Release --parallel 3
