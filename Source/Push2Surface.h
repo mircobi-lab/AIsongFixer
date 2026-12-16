@@ -59,6 +59,14 @@ private:
     const char* paramIdOf (int index) const;
     void updateLeds (bool force);
     void setLed (int cc, int colour, bool force);
+    void playIntroLeds (double elapsed);         // animazione d'avvio sui pad: verde + blu scuro
+    void sendPalette();                          // blu scuro personalizzato nella tavolozza del Push
+    void resetParam (const char* id);            // torna al valore di fabbrica
+    void resetPage();                            // tutte le manopole della pagina
+    void resetAll();                             // tutti i parametri
+    void stepPreset (int delta);
+    void stepPage (int delta);
+    float normalisedOf (int index);              // 0..1 per la barra sotto ogni cella del display
 
     FixerProcessor& proc;
     juce::WeakReference<Push2Surface>::Master masterReference;
@@ -72,6 +80,8 @@ private:
     Page page = Page::mix;
     std::array<int, 128> ledSent {};            // ultimo colore mandato per ogni CC (0..127)
     double introStart = 0.0;                    // inizio dell'animazione sul display (secondi)
+    bool introLeds = false;                     // true mentre l'animazione d'avvio gira sui LED
+    bool shiftHeld = false;                     // SHIFT premuto: manopole in passi fini
     int lastProgram = -1;
     bool lastPlaying = false;
     bool lastLoop = false;

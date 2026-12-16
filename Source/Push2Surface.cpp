@@ -2,6 +2,7 @@
 #include "Push2Surface.h"
 #include "push2/Push2Protocol.h"
 #include "StartupIntro.h"
+#include <cstdlib>
 
 namespace
 {
@@ -13,6 +14,15 @@ constexpr int firstPresetNote = 36; // pad 36..43: preset di fabbrica
 
 // colori della tavolozza di fabbrica del Push 2
 constexpr int colourOff = 0, colourDark = 124, colourBlue = 125, colourGreen = 126, colourRed = 127;
+// blu scuro: voce personalizzata della tavolozza (come Sample Forge), scritta con sendPalette()
+constexpr int colourDarkBlue = 120;
+constexpr int darkBlueR = 0, darkBlueG = 24, darkBlueB = 110;
+
+// altri controlli (numeri come in Sample Forge, mappa Ableton)
+constexpr int tapCC = 3, metronomeCC = 9, lowerRowCC = 20, setupCC = 30, layoutCC = 31;
+constexpr int sceneCC = 36;                                  // 36..43: reset della manopola
+constexpr int arrowLeftCC = 44, arrowRightCC = 45, arrowUpCC = 46, arrowDownCC = 47;
+constexpr int shiftCC = 49, muteCC = 60, soloCC = 61, recordCC = 86, deleteCC = 118, undoCC = 119;
 
 juce::MidiMessage sysexOf (const push2::Bytes& bytes)
 {
@@ -145,7 +155,24 @@ void Push2Surface::attach()
     lastProgram = -1;
     ledSent.fill (-1);
     introStart = juce::Time::getMillisecondCounterHiRes() / 1000.0;
-    updateLeds (true);
+    sendPalette();
+    introLeds = true;
+    playIntroLeds (0.0);
+}
+
+// Animazione d'avvio sui LED: una colonna verde scorre sulla griglia dei pad,
+// con le colonne vicine in blu scuro. Alla fine il Push torna ai LED normali.
+void Push2Surface::playIntroLeds (double elapsed)
+{
+    const int column = juce::jlimit (0, 7, (int) (elapsed / asf::intro::duration * 8.0));
+    for (int row = 0; row < 8; ++row)
+        for (int col = 0; col < 8; ++col)
+        {
+            int colour = colourOff;
+            if (col == column) colour = colourGreen;
+            else if (std::abs (col - column) == 1) colour = colourDarkBlue;
+            sendRaw (juce::MidiMessage::noteOn (1, 36 + row * 8 + col, (juce::uint8) colour));
+        }
 }
 
 void Push2Surface::sendRaw (const juce::MidiMessage& m)
@@ -176,6 +203,12 @@ void Push2Surface::handleMidi (const juce::MidiMessage& m)
     {
         const int cc = m.getControllerNumber();
         const int value = m.getControllerValue();
+
+        if (cc == shiftCC)
+        {
+            shiftHeld = value > 0;
+            return;
+        }
 
         if (cc >= push2::trackEncoderCC && cc < push2::trackEncoderCC + push2::numTrackEncoders)
         {
@@ -208,6 +241,26 @@ void Push2Surface::onButton (int cc)
         return;
     }
 
+    // fila sotto il display: preset 1..8
+    if (cc >= lowerRowCC && cc < lowerRowCC + 8)
+    {
+        const int preset = cc - lowerRowCC;
+        if (preset < proc.getNumPrograms()) proc.setCurrentProgram (preset);
+        return;
+    }
+
+    // scene a destra: riporta la manopola al valore di fabbrica
+    if (cc >= sceneCC && cc < sceneCC + 8)
+    {
+        if (const char* id = paramIdOf (cc - sceneCC)) resetParam (id);
+        return;
+    }
+
+    if (cc == arrowLeftCC)  { stepPage (-1); return; }
+    if (cc == arrowRightCC) { stepPage (1); return; }
+    if (cc == arrowUpCC)    { stepPreset (1); return; }
+    if (cc == arrowDownCC)  { stepPreset (-1); return; }
+
     switch (cc)
     {
         case abCC:     toggleParam ("bypass"); break;
@@ -231,6 +284,18 @@ void Push2Surface::onButton (int cc)
         case loopCC:
             proc.filePlayer.setLooping (! proc.filePlayer.isLooping());
             break;
+
+        // alias: stessi comandi del pannello, su tasti in piu'
+        case recordCC:   toggleParam ("fair");   break;
+        case metronomeCC: toggleParam ("delta"); break;
+        case muteCC:     toggleParam ("bypass"); break;
+        case soloCC:     toggleParam ("limit");  break;
+
+        case undoCC:     resetPage(); break;
+        case deleteCC:   resetAll();  break;
+
+        case layoutCC:   setPage ((Page) (((int) page + 1) % (int) Page::count)); break;
+        case setupCC:    setPage (Page::file); break;
 
         default: break;
     }
@@ -296,7 +361,8 @@ void Push2Surface::stepParam (const char* id, int delta)
     }
 
     const float norm = range.convertTo0to1 (paramValue (id));
-    param->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, norm + 0.01f * (float) delta));
+    const float step = shiftHeld ? 0.001f : 0.01f; // con SHIFT premuto: passi fini
+    param->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, norm + step * (float) delta));
 }
 
 void Push2Surface::toggleParam (const char* id)
@@ -306,6 +372,56 @@ void Push2Surface::toggleParam (const char* id)
 }
 
 //==============================================================================
+void Push2Surface::resetParam (const char* id)
+{
+    if (auto* param = proc.apvts.getParameter (id))
+        param->setValueNotifyingHost (param->getDefaultValue());
+}
+
+void Push2Surface::resetPage()
+{
+    for (int i = 0; i < 8; ++i)
+        if (const char* id = paramIdOf (i)) resetParam (id);
+}
+
+void Push2Surface::resetAll()
+{
+    for (auto* p : proc.getParameters())
+        p->setValueNotifyingHost (p->getDefaultValue());
+}
+
+void Push2Surface::stepPreset (int delta)
+{
+    const int n = proc.getNumPrograms();
+    if (n <= 0) return;
+    proc.setCurrentProgram ((proc.getCurrentProgram() + delta + n) % n);
+}
+
+void Push2Surface::stepPage (int delta)
+{
+    const int n = (int) Page::count;
+    setPage ((Page) (((int) page + delta + n) % n));
+}
+
+float Push2Surface::normalisedOf (int index)
+{
+    if (page == Page::file)
+    {
+        if (index != 0 || ! proc.filePlayer.isLoaded() || proc.filePlayer.getLength() <= 0.0) return 0.0f;
+        return (float) (proc.filePlayer.getPosition() / proc.filePlayer.getLength());
+    }
+    const char* id = paramIdOf (index);
+    if (id == nullptr) return 0.0f;
+    return proc.apvts.getParameterRange (id).convertTo0to1 (paramValue (id));
+}
+
+// Tavolozza: il blu scuro dei LED, come Sample Forge (setPaletteEntry + reapply)
+void Push2Surface::sendPalette()
+{
+    sendRaw (sysexOf (push2::setPaletteEntry (colourDarkBlue, (std::uint8_t) darkBlueR, (std::uint8_t) darkBlueG, (std::uint8_t) darkBlueB, 0)));
+    sendRaw (sysexOf (push2::reapplyPalette()));
+}
+
 juce::String Push2Surface::labelOf (int index)
 {
     if (page == Page::file) return index == 0 ? "POSIZIONE" : juce::String();
@@ -373,7 +489,15 @@ void Push2Surface::updateLeds (bool force)
     setLed (loopCC,  proc.filePlayer.isLooping() ? colourGreen : colourDark, force);
     setLed (stopCC,  colourOff, force);
 
+    // alias e fila dei preset: accesi come lo stato reale nell'app
+    setLed (recordCC,    proc.apvts.getRawParameterValue ("fair")->load() > 0.5f ? colourGreen : colourDark, force);
+    setLed (metronomeCC, proc.apvts.getRawParameterValue ("delta")->load() > 0.5f ? colourGreen : colourDark, force);
+    setLed (muteCC,      proc.apvts.getRawParameterValue ("bypass")->load() > 0.5f ? colourBlue : colourDark, force);
+    setLed (soloCC,      proc.apvts.getRawParameterValue ("limit")->load() > 0.5f ? colourGreen : colourDark, force);
+
     const int program = proc.getCurrentProgram();
+    for (int i = 0; i < 8; ++i)
+        setLed (lowerRowCC + i, i >= proc.getNumPrograms() ? colourOff : (i == program ? colourGreen : colourDark), force);
     if (program != lastProgram || force)
     {
         lastProgram = program;
@@ -402,7 +526,7 @@ juce::Image Push2Surface::render()
     }
 
     const juce::Font label (juce::FontOptions (13.0f));
-    const juce::Font value (juce::FontOptions (26.0f));
+    const juce::Font value (juce::FontOptions (20.0f));
 
     // intestazione: nome, pagina, stato e tempo
     g.setColour (juce::Colours::white);
@@ -419,7 +543,26 @@ juce::Image Push2Surface::render()
     const juce::String time = loaded ? formatTime (proc.filePlayer.getPosition()) + " / " + formatTime (proc.filePlayer.getLength())
                                      : juce::String();
     g.setColour (juce::Colours::white);
-    g.drawText (status + "   " + time, w - 360, 0, 352, 24, juce::Justification::centredRight);
+    g.drawText (status + "   " + time, w - 260, 0, 252, 24, juce::Justification::centredRight);
+
+    // nome del preset, poi i quattro stati come chip: acceso = colore, spento = grigio
+    g.setColour (juce::Colour (0xff9b9da2));
+    g.setFont (label);
+    g.drawText (proc.getProgramName (proc.getCurrentProgram()).toUpperCase(), 230, 0, 220, 24, juce::Justification::centredLeft);
+
+    struct Chip { const char* id; const char* name; juce::Colour on; };
+    const Chip chips[] = { { "bypass", "A/B", juce::Colour (0xff3d8bff) }, { "fair", "FAIR", juce::Colour (0xff3ee05c) },
+                           { "delta", "DELTA", juce::Colour (0xff3ee05c) }, { "limit", "LIMIT", juce::Colour (0xff3ee05c) } };
+    for (int i = 0; i < 4; ++i)
+    {
+        const juce::Rectangle<int> chip (530 + i * 56, 4, 52, 16);
+        const bool on = paramValue (chips[i].id) > 0.5f;
+        g.setColour (on ? chips[i].on : juce::Colour (0xff1b1d1f));
+        g.fillRoundedRectangle (chip.toFloat(), 2.0f);
+        g.setColour (on ? juce::Colours::black : juce::Colour (0xff9b9da2));
+        g.setFont (label);
+        g.drawText (chips[i].name, chip, juce::Justification::centred);
+    }
 
     // forma d'onda con testina di riproduzione
     const auto& overview = proc.filePlayer.getOverview();
@@ -458,7 +601,14 @@ juce::Image Push2Surface::render()
         g.drawText (labelOf (i), cell.withHeight (18), juce::Justification::centred);
         g.setColour (juce::Colours::white);
         g.setFont (value);
-        g.drawText (valueOf (i), cell.withTrimmedTop (18), juce::Justification::centred);
+        g.drawText (valueOf (i), cell.withTrimmedTop (18).withTrimmedBottom (6), juce::Justification::centred);
+
+        // barra della posizione, come lo slider nell'app
+        const int barW = cell.getWidth() - 12;
+        g.setColour (juce::Colour (0xff26282b));
+        g.fillRect (cell.getX() + 6, cell.getBottom() - 6, barW, 3);
+        g.setColour (juce::Colour (0xff3d8bff));
+        g.fillRect (cell.getX() + 6, cell.getBottom() - 6, juce::roundToInt (barW * juce::jlimit (0.0f, 1.0f, normalisedOf (i))), 3);
     }
 
     return img;
@@ -499,7 +649,17 @@ void Push2Surface::timerCallback()
         return;
     }
 
-    updateLeds (false);
+    const double introElapsed = juce::Time::getMillisecondCounterHiRes() / 1000.0 - introStart;
+    if (introLeds && introElapsed < asf::intro::duration)
+        playIntroLeds (introElapsed);
+    else if (introLeds)
+    {
+        introLeds = false;
+        updateLeds (true); // fine dell'animazione: LED normali e preset
+    }
+    else
+        updateLeds (false);
+
     if (display != nullptr)
     {
         static juce::String lastDisplayError;
