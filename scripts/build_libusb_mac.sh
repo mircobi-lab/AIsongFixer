@@ -9,10 +9,12 @@ DEST="${1:?cartella di destinazione}"
 WORK="$(mktemp -d)"
 cd "$WORK"
 
-curl -sL "https://github.com/libusb/libusb/releases/download/v${VERSION}/libusb-${VERSION}.tar.bz2" | tar xj
+curl -sL "https://github.com/libusb/libusb/releases/download/v${VERSION}/libusb-${VERSION}.tar.bz2" -o libusb.tar.bz2
 
 for ARCH in x86_64 arm64; do
-    cp -R "libusb-${VERSION}" "build-${ARCH}"
+    # estratto due volte: cp -R cambia i tempi dei file e il make rigenera configure (serve autoconf)
+    mkdir "build-${ARCH}"
+    tar xjf libusb.tar.bz2 -C "build-${ARCH}" --strip-components=1
     (
         cd "build-${ARCH}"
         ./configure --host="${ARCH}-apple-darwin" --disable-shared --enable-static --disable-udev \
